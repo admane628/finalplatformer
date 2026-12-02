@@ -1,0 +1,101 @@
+using UnityEngine;
+using System.Collections;
+using UnityEngine.InputSystem;
+
+public class Player : MonoBehaviour
+{
+    private Animator animator;
+    private string[] animationNames = { "Walk", "Fat1", "Fat2", "Fat3", "Fat4" };
+    private int currentIndex = 0;
+    
+    [Header("Énergie")]
+    [Range(0, 100)] public float energie = 50f;
+    [SerializeField] [Range(0, 100)] private float pourcentageChangement = 10f;
+
+    [SerializeField] private float moveAmount = 1f;
+    [SerializeField] private float moveSpeed = 15f; // Increased slightly for snappier response
+
+    private Vector3 targetPosition;
+
+    void Start()
+    {
+        animator = GetComponent<Animator>();
+        targetPosition = transform.position;
+
+        PlayAnimation(currentIndex);
+        // Start the repeating routine when the object wakes up
+        StartCoroutine(DecreaseEnergieEverySecond());
+    }
+
+    IEnumerator DecreaseEnergieEverySecond()
+    {
+        while (true)
+        {
+            energie -= 1f;
+
+            // Wait for 1 second before continuing the loop
+            yield return new WaitForSeconds(1f);
+        }
+    }
+
+    void Update()
+    {
+        if (Keyboard.current == null) return;
+
+        if (Keyboard.current.upArrowKey.wasPressedThisFrame && targetPosition.y < -1.5)
+        {
+            // If we are already moving, base the new target on the current target 
+            // so rapid clicks stack up nicely instead of fighting each other.
+            targetPosition.y += moveAmount;
+        }
+
+        if (Keyboard.current.downArrowKey.wasPressedThisFrame && targetPosition.y > -3.5)
+        {
+            targetPosition.y -= moveAmount;
+        }
+    }
+
+    void FixedUpdate()
+    {
+        // 2. Perform physics/movement smoothly in FixedUpdate
+        transform.position = Vector3.MoveTowards(transform.position, targetPosition, moveSpeed * Time.fixedDeltaTime);
+    }
+
+    public void ajouterEnergie()
+    {
+        energie = Mathf.Min(energie + energie * pourcentageChangement / 100f, 100f);
+        GameObject fond = GameObject.Find("fond/RawImage");
+        BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
+        bg.scrollSpeed = bg.scrollSpeed * 1.2f; // increase it by 20%
+    }
+
+    public void baisserEnergie(float e = 0f)
+    {
+        if (e == 0f) {e = pourcentageChangement;}
+        energie = Mathf.Max(energie - energie * e / 100f, 0f);
+        GameObject fond = GameObject.Find("fond/RawImage");
+        BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
+        bg.scrollSpeed = bg.scrollSpeed * 0.8f; // decrease it by 20%
+    }
+
+    void PlayAnimation(int index)
+    {
+        string targetAnimation = animationNames[index];
+        animator.Play(targetAnimation);
+    }
+
+    public void PlayNextAnimation()
+    {
+        // Incrémente l'index sans dépasser la taille du tableau
+        currentIndex = Mathf.Min(currentIndex + 1, animationNames.Length - 1);
+ 
+        PlayAnimation(currentIndex);
+    }
+
+    public void PlayPreviousAnimation()
+    {
+        currentIndex = Mathf.Max(currentIndex - 1, 0);
+ 
+        PlayAnimation(currentIndex);
+    }
+}
